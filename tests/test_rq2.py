@@ -16,7 +16,7 @@ from mfsi_cxr.arbiter.cases import derangement, select_cases_by_patient
 from mfsi_cxr.arbiter.experiments import CONDITIONS
 from mfsi_cxr.arbiter.packet import Modality, NotApplicableError, build_packet
 from mfsi_cxr.arbiter.run import voted
-from mfsi_cxr.eval.arbiter_eval import experiment_b
+from mfsi_cxr.eval.arbiter_eval import experiment_b, posthoc_blinded_accuracy
 
 
 def test_derangement_is_seeded_and_fixed_point_free() -> None:
@@ -102,3 +102,17 @@ def test_noise_floor_uses_different_seeds(smoke_cfg: dict[str, Any], tmp_path) -
     voted(client, noise, p)
     assert seen[:3] == cfg["arbiter"]["seeds"] and seen[3:] == noise["arbiter"]["seeds"]
     assert not set(cfg["arbiter"]["seeds"]) & set(noise["arbiter"]["seeds"])
+
+
+def test_posthoc_blinded_accuracy_counts_decided_cases_only(smoke_cfg: dict[str, Any]) -> None:
+    df = pd.DataFrame({
+        "patient_id": ["a", "a", "b", "b", "c"], "scored": [True, True, True, True, False],
+        "truth": [True, False, False, True, False], "classifier": [True, False, False, False, False],
+        "main_label": ["present", "absent", "absent", "cannot_decide", "absent"],
+        "label_blinded": ["absent", "cannot_decide", "absent", "NO_MAJORITY", "present"]})
+    out = posthoc_blinded_accuracy(df, smoke_cfg).set_index("condition")
+    assert out.loc["shown", "n_cases"] == 4 and out.loc["shown", "n_patients"] == 2   # unscored row dropped
+    assert out.loc["shown", "n_decided"] == 3 and out.loc["shown", "accuracy_decided"] == 1.0
+    assert out.loc["blinded", "n_decided"] == 2 and out.loc["blinded", "accuracy_decided"] == 0.5
+    assert out.loc["blinded", "coverage"] == 0.5 and out.loc["blinded", "n_patients_decided"] == 2
+    assert 0.0 <= out.loc["blinded", "accuracy_lo"] <= out.loc["blinded", "accuracy_hi"] <= 1.0

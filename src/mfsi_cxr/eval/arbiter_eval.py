@@ -200,6 +200,33 @@ def experiment_c(df: pd.DataFrame, ctx_fn, cfg: dict[str, Any]) -> tuple[pd.Data
     return overall, per_finding
 
 
+DECIDED = ("present", "absent")
+POSTHOC_CONDITIONS = (("shown", "main_label"), ("blinded", "label_blinded"))
+
+
+def posthoc_blinded_accuracy(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
+    """POST-HOC EXPLORATORY (DECISIONS 2026-11-30; not pre-registered, decided after the pre-registered
+    results): arbiter accuracy with the classifier's call shown (main run) vs hidden (blinded condition), on
+    the same scored cases. Decided = post-vote label present / absent; accuracy over decided cases with a
+    patient-bootstrap CI; coverage = decided / cases."""
+    s = df[df["scored"] & df["label_blinded"].notna()]
+    rows = []
+    for cond, col in POSTHOC_CONDITIONS:
+        def acc(t: pd.DataFrame, col: str = col) -> float:
+            d = t[t[col].isin(DECIDED)]
+            return float(((d[col] == "present") == d["truth"]).mean()) if len(d) else np.nan
+
+        decided = s[s[col].isin(DECIDED)]
+        clf = float((decided["classifier"] == decided["truth"]).mean()) if len(decided) else np.nan
+        lo, hi = _ci(_boot(s, acc, cfg), cfg) if len(s) else (np.nan, np.nan)
+        rows.append({"condition": cond, "n_cases": len(s), "n_patients": int(s["patient_id"].nunique()),
+                     "n_decided": len(decided), "n_patients_decided": int(decided["patient_id"].nunique()),
+                     "coverage": len(decided) / len(s) if len(s) else np.nan,
+                     "accuracy_decided": acc(s), "accuracy_lo": lo, "accuracy_hi": hi,
+                     "classifier_accuracy_same_cases": clf})
+    return pd.DataFrame(rows)
+
+
 def evaluate(records: list[dict[str, Any]], labels, y_hat, msp, ctx_fn,
              cfg: dict[str, Any]) -> dict[str, pd.DataFrame]:
     df = _label_frame(records, labels, y_hat, msp, cfg["eval"]["blank_policy"])
