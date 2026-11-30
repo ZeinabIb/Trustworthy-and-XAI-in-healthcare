@@ -111,3 +111,15 @@ def test_summary_answers_the_three_conditions(smoke_cfg: dict[str, Any]) -> None
     assert "Rows changing a headline conclusion: LOF" in md and "Rows not run: aligned" in md
     assert "no added value" in md and "no finding enters" in md
     assert "not run in this final run" in md
+
+
+def test_banner_per_profile(smoke_cfg: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    log = {"rq1": [{"utc": "2026-10-15T13:53:58+00:00"}], "rq2": [{"utc": "2026-10-17T10:27:29+00:00"}]}
+    monkeypatch.setattr(freeze, "openings", lambda cfg, purpose: log[purpose])
+    pilot = {**smoke_cfg, "profile": "pilot"}
+    text = summary.banner(pilot)
+    assert text is not None and text.startswith("**PILOT STUDY (pre-registered")
+    assert "RQ1 2026-10-15; RQ2 2026-10-17" in text and f"B = {smoke_cfg['eval']['bootstrap_B']}" in text
+    assert "THROW-AWAY" not in text
+    assert summary.banner({**smoke_cfg, "profile": "full"}) is None
+    assert "THROW-AWAY" in str(summary.banner(smoke_cfg))

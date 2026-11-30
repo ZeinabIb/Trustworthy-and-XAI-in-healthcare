@@ -9,6 +9,14 @@ eval:
   calib_cv_seed: 0                #   fold assignment seed (also the added-value (a) dev CV folds)
   blank_policy: negative          # correctness on y in {0,1} with blank -> 0 (DECISIONS 2026-10-11) | exclude
   r_deciles: 10                   # calibration of R: accuracy within deciles
+  banner:                         # first line of REPORT.md / RQ1_summary.md per profile; null = none
+    smoke: "THROW-AWAY: smoke profile, plumbing check only. Never report."
+    pilot: >-                     # pilot reported as a pre-registered pilot study (DECISIONS 2026-11-30)
+      PILOT STUDY (pre-registered; the full run of plan 07 is future work): seeds {seeds}, {epochs} epochs,
+      B = {B}. Analysis choices (y_hat v2, added value, typicality) were refined on pilot val before any test
+      opening; the test split was frozen and opened exactly once per research question ({openings}). RQ2
+      cases are concentrated in few patients (see the RQ2 sample).
+    full: null
   lof_neighbors: 20               # LocalOutlierFactor baseline (scikit-learn default)
   reference: mfsi                 # score every baseline is compared with (paired AURC difference, DeLong)
   blank_shift_warn: 0.01          # |macro AURC change| with blanks excluded above this -> STOP-AND-ASK

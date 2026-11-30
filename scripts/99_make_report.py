@@ -1,7 +1,7 @@
 """Generate the final report from artifacts only (Phase 6): outputs/<profile>/REPORT.md, the plan's tables
 and figures (incl. a static pipeline overview), and outputs/<profile>/manifest.json (sha256, producing script,
 config hash of every output). Needs the final runs (41, 61); fails loudly if any required artifact is missing.
-On a non-full profile the report is marked throw-away; no metric is printed here.
+The report starts with the profile banner (eval.banner); no metric is printed here.
 """
 
 from __future__ import annotations

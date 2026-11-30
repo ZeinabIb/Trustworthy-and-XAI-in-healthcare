@@ -1,4 +1,4 @@
-# pilot: real CheXpert Plus subset (laptop, now the RTX 4070 PC). Results are throw-away (never used for scientific decisions).
+# pilot: real CheXpert Plus subset (laptop, now the RTX 4070 PC). Reported as a pre-registered pilot study (DECISIONS 2026-11-30).
 data:
   root: null            # user-set local path (outside the repo, encrypted), or env MFSI_DATA_ROOT
   pilot_patients: 500

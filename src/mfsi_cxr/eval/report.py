@@ -167,14 +167,15 @@ def build_markdown(cfg: dict[str, Any], t: dict[str, pd.DataFrame], seeds: list[
     hyp = {"H1": h1(t["rq1_main"]), "H1b": h1b(t["rq1_cross_modal"]), "H2a": h2a(t["rq2_listen_primary"]),
            "H2b": h2b(t["rq2_holdup"])}
     lines = [f"# Report ({cfg['profile']})", ""]
-    if cfg["profile"] != "full":
-        lines += [f"**THROW-AWAY: {cfg['profile']} profile, plumbing check only. Never report.**", ""]
+    b = summary.banner(cfg)
+    if b is not None:
+        lines += [b, ""]
     lines += _setup(cfg, seeds)
     lines += ["## Pre-stated hypotheses", "", "| Hypothesis | Outcome | Evidence |", "|---|---|---|"]
     lines += [f"| {k} | {v['outcome']} | {v['detail']} |" for k, v in hyp.items()]
     rq1 = summary.build(cfg, t, {"split": "test", "commit": git_info().get("commit"), "seeds": seeds})
     lines += ["", "## RQ1 failure conditions", ""]
-    lines += ["#" + ln if ln.startswith("#") else ln for ln in rq1.splitlines()[1:] if "THROW-AWAY" not in ln]
+    lines += ["#" + ln if ln.startswith("#") else ln for ln in rq1.splitlines()[1:] if ln != b]
     lines += ["", *_rq2(t, hyp), "## Threats to validity", "", *[f"- {x}" for x in THREATS], "",
               "## AI-use statement", "", AI_USE, ""]
     return "\n".join(lines) + "\n"
