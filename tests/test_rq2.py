@@ -116,3 +116,26 @@ def test_posthoc_blinded_accuracy_counts_decided_cases_only(smoke_cfg: dict[str,
     assert out.loc["blinded", "n_decided"] == 2 and out.loc["blinded", "accuracy_decided"] == 0.5
     assert out.loc["blinded", "coverage"] == 0.5 and out.loc["blinded", "n_patients_decided"] == 2
     assert 0.0 <= out.loc["blinded", "accuracy_lo"] <= out.loc["blinded", "accuracy_hi"] <= 1.0
+
+
+def test_descriptive_auroc_label_counts_and_escalation(smoke_cfg: dict[str, Any]) -> None:
+    from mfsi_cxr.constants import FINDINGS
+    from mfsi_cxr.eval import descriptive
+
+    rng = np.random.default_rng(0)
+    n, k = 40, len(FINDINGS)
+    y = rng.choice([1.0, 0.0, -1.0, np.nan], size=(n, k))
+    mask = (y != -1).astype(float)                                  # uncertain excluded, blank scored
+    probs = np.where(y == 1, 0.9, 0.1)                              # perfect ranking
+    out = descriptive.classifier_auroc(probs, y, mask, np.repeat(np.arange(10), 4), smoke_cfg, "val")
+    per = out[out["finding"] != "macro"]
+    assert np.allclose(per["auroc"], 1.0) and out.iloc[-1]["auroc"] == 1.0
+    assert (per["n_pos"] + per["n_neg"] + per["n_uncertain_excluded"] == n).all()
+    lab = descriptive.label_counts(y, "val")
+    assert (lab[["positive", "negative", "uncertain", "blank"]].sum(axis=1) == n).all()
+    mf = pd.DataFrame({"finding": np.repeat(FINDINGS, 4), "stratum": "one_witness",
+                       "R": np.tile([0.1, 0.2, 0.3, 0.4], k), "flag": False,
+                       "escalate": np.tile([True, False, False, False], k)})
+    esc = descriptive.escalation_shares(mf, {0.5: np.full(k, 0.25)}, 0.25, "test").set_index("finding")
+    assert esc.loc[FINDINGS[0], "share_R_below_theta@0.5"] == 0.5
+    assert esc.loc[FINDINGS[0], "share_escalate@0.25"] == 0.25
