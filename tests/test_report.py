@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 
@@ -46,3 +48,11 @@ def test_missing_artifacts_fail_loudly(tmp_path) -> None:
     (tmp_path / "rq1_main.csv").write_text("score\nmfsi\n", encoding="utf-8")
     with pytest.raises(report.MissingArtifactError, match="rq2_listen"):
         report.load_tables(tmp_path, seed=0)
+
+
+def test_run_commits_come_from_the_final_run_sidecars(tmp_path) -> None:
+    for name, commit in (("rq1_main", "aaa111"), ("rq2_listen_primary", "bbb222")):
+        (tmp_path / f"{name}.csv").write_text("x\n1\n", encoding="utf-8")
+        meta = json.dumps({"git": {"commit": commit}})
+        (tmp_path / f"{name}.csv.meta.json").write_text(meta, encoding="utf-8")
+    assert report.run_commits(tmp_path) == {"rq1": "aaa111", "rq2": "bbb222"}

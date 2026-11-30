@@ -83,6 +83,16 @@ def load_tables(tdir: Path, seed: int) -> dict[str, pd.DataFrame]:
     return t
 
 
+RUN_TABLES = {"rq1": "rq1_main", "rq2": "rq2_listen_primary"}  # table whose sidecar names the run's commit
+
+
+def run_commits(tdir: Path) -> dict[str, str]:
+    """Commit of each final run (41 = rq1, 61 = rq2), read from its table's sidecar, not from HEAD."""
+    from mfsi_cxr.utils.io import read_meta
+
+    return {k: read_meta(tdir / f"{n}.csv")["git"]["commit"] for k, n in RUN_TABLES.items()}
+
+
 def _ci(lo: float, hi: float) -> str:
     return f"[{lo:.4f}, {hi:.4f}]"
 
@@ -145,10 +155,11 @@ def _setup(cfg: dict[str, Any], seeds: list[int]) -> list[str]:
             f"- packages: {pk}", ""]
 
 
-def _rq2(t: dict[str, pd.DataFrame], hyp: dict[str, dict[str, Any]]) -> list[str]:
+def _rq2(t: dict[str, pd.DataFrame], hyp: dict[str, dict[str, Any]], commit: str) -> list[str]:
     help_ = t["rq2_help"].set_index("population")
     s0 = t["rq2_sample"].iloc[0]
     lines = ["## RQ2", "",
+             f"- run commit {commit} (scripts/61_run_rq2_final.py)",
              f"- sample: {int(s0['n_cases'])} escalated cases of {int(s0['n_patients'])} patients",
              f"- sampling fractions: cases {s0['case_fraction']:.3f}, patients {s0['patient_fraction']:.3f}"]
     if "shown" in help_.index:
@@ -161,7 +172,8 @@ def _rq2(t: dict[str, pd.DataFrame], hyp: dict[str, dict[str, Any]]) -> list[str
     return [*lines, f"- listen: {hyp['H2a']['detail']}", f"- hold up: {hyp['H2b']['detail']}", ""]
 
 
-def build_markdown(cfg: dict[str, Any], t: dict[str, pd.DataFrame], seeds: list[int]) -> str:
+def build_markdown(cfg: dict[str, Any], t: dict[str, pd.DataFrame], seeds: list[int],
+                   commits: dict[str, str]) -> str:
     from mfsi_cxr.eval import summary
 
     hyp = {"H1": h1(t["rq1_main"]), "H1b": h1b(t["rq1_cross_modal"]), "H2a": h2a(t["rq2_listen_primary"]),
@@ -173,11 +185,11 @@ def build_markdown(cfg: dict[str, Any], t: dict[str, pd.DataFrame], seeds: list[
     lines += _setup(cfg, seeds)
     lines += ["## Pre-stated hypotheses", "", "| Hypothesis | Outcome | Evidence |", "|---|---|---|"]
     lines += [f"| {k} | {v['outcome']} | {v['detail']} |" for k, v in hyp.items()]
-    rq1 = summary.build(cfg, t, {"split": "test", "commit": git_info().get("commit"), "seeds": seeds})
+    rq1 = summary.build(cfg, t, {"split": "test", "commit": commits["rq1"], "seeds": seeds})
     lines += ["", "## RQ1 failure conditions", ""]
     lines += ["#" + ln if ln.startswith("#") else ln for ln in rq1.splitlines()[1:] if ln != b]
-    lines += ["", *_rq2(t, hyp), "## Threats to validity", "", *[f"- {x}" for x in THREATS], "",
-              "## AI-use statement", "", AI_USE, ""]
+    lines += ["", *_rq2(t, hyp, commits["rq2"]), "## Threats to validity", "",
+              *[f"- {x}" for x in THREATS], "", "## AI-use statement", "", AI_USE, ""]
     return "\n".join(lines) + "\n"
 
 

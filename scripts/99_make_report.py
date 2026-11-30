@@ -11,7 +11,7 @@ import sys
 from mfsi_cxr.eval import report
 from mfsi_cxr.eval.figures import pipeline_figure
 from mfsi_cxr.utils.cli import base_parser, config_from_args
-from mfsi_cxr.utils.io import output_dir, write_meta
+from mfsi_cxr.utils.io import ArtifactProfileError, output_dir, write_meta
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,7 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     tdir, fdir = out / "tables", out / "figures"
     try:
         tables = report.load_tables(tdir, seeds[0])
-    except report.MissingArtifactError as err:
+        commits = report.run_commits(tdir)
+    except (report.MissingArtifactError, ArtifactProfileError) as err:
         print(f"99_make_report: {err}")
         return 1
     missing = [f for f in report.REQUIRED_FIGURES if not (fdir / f"{f}.png").exists()]
@@ -31,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     report.copy_aliases(tdir, fdir, seeds[0])
     pipeline_figure(fdir / "pipeline_overview.png")
     md = out / "REPORT.md"
-    md.write_text(report.build_markdown(cfg, tables, seeds), encoding="utf-8")
+    md.write_text(report.build_markdown(cfg, tables, seeds, commits), encoding="utf-8")
     write_meta(md, cfg, None, throwaway=cfg["profile"] != "full")
     man = report.write_manifest(out, cfg)
     print(f"99_make_report ({cfg['profile']}): wrote {md.name} and {man.name}")
