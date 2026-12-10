@@ -8,6 +8,7 @@ paths:
 data:
   root: null                  # set per profile, or via env MFSI_DATA_ROOT
   pilot_patients: null        # number of patients sampled; null = all patients
+  exclude_patients_from: null # text file of patient ids removed before sampling (relative to the repo)
   image_format: png           # png | dicom | synthetic
   max_priors: 4
   max_images_per_study: 3
@@ -17,6 +18,13 @@ data:
 
 image:
   size: 224
+  # channels / value_range: configs/train.yaml (they follow the image checkpoint)
+  frontal_fallback: all_views   # a study with no frontal image uses its other views instead
+
+labels:
+  uncertain_policy: u_ignore    # u_ignore (primary) | u_ones (sensitivity analysis)
+  blank_policy: negative        # blank (not mentioned) -> negative (Zeinab 2026-10-11) | ignore
+  blank_weight: 0.5             # loss weight of a blank-derived negative (explicit labels: 1); tune on val only
 
 train:
   device: auto                # auto = cuda -> mps -> cpu
@@ -32,6 +40,15 @@ arbiter:
 
 eval:
   bootstrap_B: 2000
+
+synthetic:                    # scripts/01_make_synthetic.py (smoke only)
+  seed: 0
+  n_patients: 30
+  max_studies: 4
+  max_images: 3
+  radiologist_every: 10       # every 10th patient sits in the dataset's 'valid' split
+  p_no_pre_read: 0.2
+  image_size: 32
 
 preflight:
   min_free_disk_gb: 20

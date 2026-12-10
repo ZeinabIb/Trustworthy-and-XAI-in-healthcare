@@ -1,0 +1,36 @@
+# MFSI (Phase 3). Merged into base.yaml; profiles may not override it. Fit on train, tune on val only.
+
+mfsi:
+  embeddings: full            # which Phase 2 export: the full model's z_img and z_txt
+  reduce:                     # projection before MFSI (Zeinab 2026-10-15): embeddings are rank-deficient
+    method: pca               # pca (train-only, per modality) | none (plan as written: full 1024-d)
+    variance: 0.99            # k = smallest number of components keeping this share of train variance
+  covariance: parent          # parent (plan) | pooled_target | ledoit_wolf | tied | sample_ridge (plan 4)
+  distance: mahalanobis       # mahalanobis (plan) | euclidean | lof (plan 4 rows)
+  lof_neighbors: 20           # distance: lof only
+  one_witness: separate       # separate stratum (plan) | naive (plan 4 row: same stratum as two-witness)
+  typicality:                 # sensitivity variant (docs/PREREG_TYPICALITY.md, approved 2026-10-15)
+    enabled: false            # true only in its sensitivity row: r' = r * T
+    q: 0.05                   # T = min(1, S / q); S = val tail survival of the train-mean distance
+  uncertain_policy: ignore    # ignore (uncertain in neither cloud) | ones (ablation: uncertain -> positive)
+  ridge_factor: 1.0e-3        # lambda = factor * trace / d, added only when a matrix is not PD (logged)
+  cond_max: 1.0e+10           # a shrinkage target worse than this chains to the pooled covariance
+  alpha_grid: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+  alpha_folds: 5              # K-fold CV over train positives; fewer positives than folds -> alpha = 0
+  alpha_seed: 0
+  tau_grid: {min: 0.05, max: 20.0, n: 60}   # tau range (both objectives); log grid for ece, n unused by logloss
+  tau_scope: finding          # finding (Zeinab 2026-10-15: one tau per finding and modality) | global
+  tau_min_class_count: 10     # per-finding tau needs this many val positives and negatives, else global tau
+  tau_objective: logloss      # logloss (Platt; Zeinab 2026-10-15) | ece (plan; needs offset: false) | none
+  offset: true                # per-finding offset b: p+ = sigmoid((d_- - d_+ - b)/tau) (Zeinab 2026-10-15)
+  ece_bins: 15
+  agreement: cos              # cos (primary) | js (1 - JS, base 2) | none (ablation: A = 1)
+  combine: min                # min (primary) | mean (ablation)
+  yhat_rule: platt            # y_hat v2 (Zeinab 2026-10-15): platt (y_hat = p_cal >= 0.5) | youden_coherent
+                              #   (sensitivity) | youden | f1 (old rules, reproduction only)
+  platt_eps: 1.0e-6           # p clipped to [eps, 1 - eps] before logit
+  escalate_fractions: [0.10, 0.25, 0.50]    # theta_R escalates these shares of val cases
+  theta_scope: finding        # finding (Zeinab 2026-10-15: own theta_R per finding) | stratum (plan as written)
+  operating_fraction: 0.25    # default operating point
+  inert_sd: 0.02              # agreement spread below this sd is "inert" (first experiment)
+  shared_space_corr: 0.95     # corr(p_img, p_txt) above this suggests a shared-space artefact

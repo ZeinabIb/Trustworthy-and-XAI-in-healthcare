@@ -19,16 +19,23 @@ PROFILES: tuple[str, ...] = ("smoke", "pilot", "full")
 DEFAULT_PROFILE = "pilot"
 PROFILE_ENV = "MFSI_PROFILE"
 DATA_ROOT_ENV = "MFSI_DATA_ROOT"
+SYNTHETIC_PROFILE = "smoke"  # the only profile whose data root is synthetic; it ignores DATA_ROOT_ENV
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_DIR = REPO_ROOT / "configs"
+# Shared config files merged into base.yaml, in order, before the profile is applied.
+COMPONENT_FILES: tuple[str, ...] = (
+    "data.yaml", "finding_synonyms.yaml", "train.yaml", "mfsi.yaml", "eval.yaml", "arbiter.yaml",
+)
 
 # Dotted keys a profile is allowed to override. Everything else must equal base.yaml.
 ALLOWED_PROFILE_KEYS: frozenset[str] = frozenset(
     {
         "data.root",
         "data.pilot_patients",
+        "data.exclude_patients_from",  # full leaves out the pilot cohort (DECISIONS 2026-10-30)
         "data.image_format",
+        "model.weights",          # tiny_random in smoke only (no downloads in tests); DECISIONS 2026-10-11
         "image.size",
         "train.device",
         "train.batch_size",
@@ -38,6 +45,9 @@ ALLOWED_PROFILE_KEYS: frozenset[str] = frozenset(
         "train.seeds",
         "arbiter.model",
         "arbiter.endpoint",
+        "arbiter.model_digest",   # pins the weights of arbiter.model (DECISIONS 2026-10-15)
+        "arbiter.n_cases",        # size of the Phase 5 test run
+        "arbiter.experiments.n_min_cases",  # size of the Phase 6 sample
         "eval.bootstrap_B",
         "preflight.min_free_disk_gb",
         "preflight.min_free_gpu_gb",
@@ -97,15 +107,28 @@ def check_profile_keys(base: dict[str, Any], merged: dict[str, Any]) -> None:
         raise ConfigError(f"profile overrides keys outside ALLOWED_PROFILE_KEYS: {sorted(bad)}")
 
 
+def load_shared(config_dir: Path | None = None) -> dict[str, Any]:
+    """base.yaml plus the component files (data.yaml, ...): everything every profile shares."""
+    cdir = config_dir or CONFIG_DIR
+    shared = _read_yaml(cdir / "base.yaml")
+    for component in COMPONENT_FILES:
+        path = cdir / component
+        if path.exists():
+            shared = deep_merge(shared, _read_yaml(path))
+    return shared
+
+
 def load_config(profile: str | None = None, config_dir: Path | None = None) -> dict[str, Any]:
-    """Merged config for a profile, with `profile` set and `data.root` overridable by env."""
+    """Merged config for a profile, with `profile` set and `data.root` overridable by env. The smoke profile
+    never takes MFSI_DATA_ROOT: it always uses its synthetic fixture root (incident 2026-10-15: a smoke run
+    with the env var set wrote synthetic data into the real data root)."""
     name = resolve_profile(profile)
     cdir = config_dir or CONFIG_DIR
-    base = _read_yaml(cdir / "base.yaml")
+    base = load_shared(cdir)
     merged = deep_merge(base, _read_yaml(cdir / "profiles" / f"{name}.yaml"))
     check_profile_keys(base, merged)
     env_root = os.environ.get(DATA_ROOT_ENV)
-    if env_root:
+    if env_root and name != SYNTHETIC_PROFILE:
         merged["data"]["root"] = env_root
     merged["profile"] = name
     return merged

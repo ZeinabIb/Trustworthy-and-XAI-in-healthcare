@@ -1,0 +1,22 @@
+# pilot: real CheXpert Plus subset (laptop, now the RTX 4070 PC). Reported as a pre-registered pilot study (DECISIONS 2026-11-30).
+data:
+  root: null            # user-set local path (outside the repo, encrypted), or env MFSI_DATA_ROOT
+  pilot_patients: 500
+  image_format: png
+image:
+  size: 224
+train:
+  device: auto          # cuda on the RTX 4070 PC; the laptop falls back to cpu
+  batch_size: 16        # worst-case bag peaks at ~4 GiB on the 12 GB RTX 4070 (bf16)
+  num_workers: 4
+  epochs: 3
+  precision: bf16       # ignored on cpu
+  seeds: [0]
+arbiter:
+  model: qwen2.5:7b-instruct-q4_K_M   # Zeinab 2026-10-15: pilot plumbing model (Ollama tag)
+  endpoint: http://127.0.0.1:11434/v1  # local Ollama, OpenAI-compatible API; never a remote host
+  model_digest: 845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e  # Ollama 0.40.4, Q4_K_M, 7.6B (pulled 2026-10-15)
+eval:
+  bootstrap_B: 200
+preflight:
+  min_free_disk_gb: 20
